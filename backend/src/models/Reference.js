@@ -25,13 +25,16 @@ const ReferenceSchema = {
       municipio: String,            // Municipality (required)
       estado: String,               // State/province (required)
       local: String,                // Detailed location (optional)
+      biomas: [String],              // Biomes (optional)
       atividadesEconomicas: [String], // Economic activities (optional)
       observacoes: String,          // Additional notes (optional)
       plantas: [                    // Nested array of plants (required, min: 1)
         {
           nomeCientifico: [String], // Scientific names (required, min: 1)
           nomeVernacular: [String], // Vernacular names (required, min: 1)
-          tipoUso: [String]         // Types of use (required, min: 1)
+          tipoUso: [String],         // Types of use (required, min: 1)
+          origem: String,              // Nativa | Exótica (optional)
+          biomas: [String]              // Biomes where the plant is found (optional)
         }
       ]
     }
