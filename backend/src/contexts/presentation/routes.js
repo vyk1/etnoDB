@@ -522,6 +522,93 @@ router.get('/painel/api/stats/sankey', async (req, res) => {
   }
 });
 
+// Import plant search builders
+const { buildPlantQuery, buildCountPipeline } = require('./plantas');
+
+/**
+ * GET /api/plantas/busca
+ *
+ * Query params:
+ *   origem  - Nativa | Exótica | Naturalizada | Cultivada
+ *   bioma   - Amazônia | Cerrado | Mata Atlântica | Caatinga | Pampa | Pantanal
+ *   estado  - UF (ex: SP, RJ, AM)
+ *   tipo    - Tipo de comunidade (ex: Quilombolas, Ribeirinhos)
+ *   busca   - Texto livre (nome científico ou vernacular)
+ *   page    - Página (default 1)
+ *   limit   - Itens por página (default 20, max 100)
+ */
+router.get('/api/plantas/busca', async (req, res) => {
+  try {
+    const filters = {
+      origem: req.query.origem || null,
+      bioma: req.query.bioma || null,
+      estado: req.query.estado || null,
+      tipo: req.query.tipo || null,
+      busca: req.query.busca || null,
+      page: parseInt(req.query.page) || 1,
+      limit: parseInt(req.query.limit) || 20,
+    };
+
+    const collection = database.getCollection();
+
+    const [results, countResult] = await Promise.all([
+      collection.aggregate(buildPlantQuery(filters)).toArray(),
+      collection.aggregate(buildCountPipeline(filters)).toArray(),
+    ]);
+
+    const total = countResult[0]?.total || 0;
+
+    res.json({
+      data: results,
+      pagination: {
+        page: filters.page,
+        limit: filters.limit,
+        total,
+        pages: Math.ceil(total / filters.limit),
+      },
+      filters: {
+        origem: filters.origem,
+        bioma: filters.bioma,
+        estado: filters.estado,
+        tipo: filters.tipo,
+        busca: filters.busca,
+      },
+    });
+  } catch (err) {
+    logger.error('Erro na busca de plantas:', err.message);
+    res.status(500).json({ error: 'Erro interno na busca' });
+  }
+});
+
+/**
+ * GET /api/plantas/filtros
+ *
+ * Retorna as opções disponíveis para cada filtro,
+ * com base nos dados que realmente existem no banco.
+ */
+router.get('/api/plantas/filtros', async (req, res) => {
+  try {
+    const collection = database.getCollection();
+
+    const [origens, biomas, estados, tipos] = await Promise.all([
+      collection.distinct('comunidades.plantas.origem', { status: 'approved' }),
+      collection.distinct('comunidades.plantas.biomas', { status: 'approved' }),
+      collection.distinct('comunidades.estado', { status: 'approved' }),
+      collection.distinct('comunidades.tipo', { status: 'approved' }),
+    ]);
+
+    res.json({
+      origens: origens.filter(Boolean).sort(),
+      biomas: biomas.filter(Boolean).sort(),
+      estados: estados.filter(Boolean).sort(),
+      tipos: tipos.filter(Boolean).sort(),
+    });
+  } catch (err) {
+    logger.error('Erro ao buscar filtros de plantas:', err.message);
+    res.status(500).json({ error: 'Erro interno' });
+  }
+});
+
 // Import etnoChat service
 const etnochatService = require('./services/etnochat');
 
