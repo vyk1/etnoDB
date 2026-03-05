@@ -1,0 +1,19 @@
+FROM node:20-alpine
+
+RUN apk add --no-cache curl
+
+WORKDIR /app
+
+COPY package*.json ./
+
+# Install ALL dependencies (including devDependencies for concurrently, nodemon, tailwind)
+RUN npm ci
+
+COPY backend ./backend
+COPY frontend ./frontend
+COPY tailwind.config.js ./
+COPY postcss.config.js ./
+
+EXPOSE 3001 3002 3003
+
+CMD ["npm", "run", "dev"]

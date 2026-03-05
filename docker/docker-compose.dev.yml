@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0-jammy
+    container_name: etnodb-mongodb-dev
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: etnodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data_dev:/data/db
+    networks:
+      - etnodb-network-dev
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/etnodb --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    container_name: etnodb-app-dev
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongodb:27017/etnodb
+      PORT_ACQUISITION: 3001
+      PORT_CURATION: 3002
+      PORT_PRESENTATION: 3003
+      NODE_ENV: development
+    ports:
+      - "3001:3001"
+      - "3002:3002"
+      - "3003:3003"
+    volumes:
+      - ../backend:/app/backend
+      - ../frontend:/app/frontend
+      - /app/node_modules
+    networks:
+      - etnodb-network-dev
+
+volumes:
+  mongodb_data_dev:
+    driver: local
+
+networks:
+  etnodb-network-dev:
+    driver: bridge
