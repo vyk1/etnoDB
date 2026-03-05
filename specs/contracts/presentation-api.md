@@ -4,6 +4,16 @@
 **Port**: 3003
 **Base URL**: `http://localhost:3003`
 
+## Changelog
+
+| Data | Alteração |
+|------|-----------|
+| 2026-03-04 | Adicionados endpoints de busca avançada de plantas (`/api/plantas/*`) |
+| 2026-03-04 | Adicionado painel de plantas (`/painel/plantas`) com API de estatísticas |
+| 2026-03-04 | Painel geral (`/painel`) atualizado com link de navegação para "Plantas" |
+
+---
+
 ## Endpoints
 
 ### 1. Display Search Interface
@@ -153,6 +163,51 @@ GET /?estado=São+Paulo&municipio=Ubatuba&planta=palmito
     - Vernacular names (parentheses)
     - Use types
 - DOI link (if present)
+
+---
+
+### 3. Plants Dashboard
+
+**Endpoint**: `GET /painel/plantas`
+
+**Description**: Painel de estatísticas específico para plantas etnobotânicas.
+
+**Response**: HTML page com gráficos (Google Charts) e tabelas.
+
+**Seções da página**:
+- Cards de resumo: Plantas Únicas, Nativas, Exóticas, Tipos de Uso
+- Mapa GeoChart: Plantas por Estado (Brasil)
+- Donut Chart: Distribuição por Origem (Nativa / Exótica / Cultivada)
+- Bar Charts: Registros por Tipo de Uso e por Bioma
+- Bar Chart horizontal: Top plantas mais citadas (Top 10/20/30)
+- Tabela: Plantas com mais citações, comunidades e referências
+
+**Filtros disponíveis** (via formulário na página):
+- `estado` — Nome completo do estado
+- `tipo` — Tipo de comunidade (29 categorias do Decreto 8.750/2016)
+- `anoInicio` / `anoFim` — Intervalo de anos de publicação
+
+---
+
+### 4. Plant Advanced Search (API JSON)
+
+Ver contrato completo em: [`specs/contracts/plants-api.md`](./plants-api.md)
+
+Endpoints disponíveis:
+- `GET /api/plantas/busca` — Busca com filtros (retorna JSON paginado)
+- `GET /api/plantas/filtros` — Opções disponíveis para cada filtro
+
+---
+
+### 5. Plants Dashboard Statistics API
+
+Ver contrato completo em: [`specs/contracts/plants-api.md`](./plants-api.md)
+
+Endpoints disponíveis:
+- `GET /painel/plantas/api/stats/summary`
+- `GET /painel/plantas/api/stats/by-origin`
+- `GET /painel/plantas/api/stats/by-use-type`
+- `GET /painel/plantas/api/stats/by-biome`
 
 ---
 
