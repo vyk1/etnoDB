@@ -937,6 +937,161 @@ async function getPublicationsByYear(filters = {}) {
   }
 }
 
+/**
+ * Helper: base pipeline with community filters applied
+ */
+function basePlantsPipeline(filters) {
+  return [
+    { $match: { status: Status.APPROVED, ...filters } },
+    { $unwind: '$comunidades' },
+    ...(filters['comunidades.estado'] || filters['comunidades.tipo']
+      ? [{ $match: {
+          ...(filters['comunidades.estado'] && { 'comunidades.estado': filters['comunidades.estado'] }),
+          ...(filters['comunidades.tipo'] && { 'comunidades.tipo': filters['comunidades.tipo'] })
+        }}]
+      : []),
+    { $unwind: '$comunidades.plantas' },
+  ];
+}
+
+/**
+ * Get plants panel summary counts
+ * @param {Object} filters - Query filters
+ * @returns {Promise<Object>} {total, nativas, exoticas, tiposUso}
+ */
+async function getPlantsSummary(filters = {}) {
+  try {
+    const collection = database.getCollection(config.database.collection);
+    const base = basePlantsPipeline(filters);
+
+    const [totalResult, nativasResult, exoticasResult, tiposUsoResult] = await Promise.all([
+      collection.aggregate([
+        ...base,
+        { $unwind: { path: '$comunidades.plantas.nomeCientifico', preserveNullAndEmptyArrays: true } },
+        { $match: { 'comunidades.plantas.nomeCientifico': { $exists: true, $ne: null, $ne: '' } } },
+        { $group: { _id: '$comunidades.plantas.nomeCientifico' } },
+        { $count: 'total' }
+      ]).toArray(),
+      collection.aggregate([
+        ...base,
+        { $match: { 'comunidades.plantas.origem': 'Nativa' } },
+        { $unwind: { path: '$comunidades.plantas.nomeCientifico', preserveNullAndEmptyArrays: true } },
+        { $match: { 'comunidades.plantas.nomeCientifico': { $exists: true, $ne: null, $ne: '' } } },
+        { $group: { _id: '$comunidades.plantas.nomeCientifico' } },
+        { $count: 'total' }
+      ]).toArray(),
+      collection.aggregate([
+        ...base,
+        { $match: { 'comunidades.plantas.origem': 'Exótica' } },
+        { $unwind: { path: '$comunidades.plantas.nomeCientifico', preserveNullAndEmptyArrays: true } },
+        { $match: { 'comunidades.plantas.nomeCientifico': { $exists: true, $ne: null, $ne: '' } } },
+        { $group: { _id: '$comunidades.plantas.nomeCientifico' } },
+        { $count: 'total' }
+      ]).toArray(),
+      collection.aggregate([
+        ...base,
+        { $unwind: { path: '$comunidades.plantas.tipoUso', preserveNullAndEmptyArrays: false } },
+        { $match: { 'comunidades.plantas.tipoUso': { $exists: true, $ne: null, $ne: '' } } },
+        { $group: { _id: '$comunidades.plantas.tipoUso' } },
+        { $count: 'total' }
+      ]).toArray(),
+    ]);
+
+    logger.database('Plants summary aggregation completed');
+    return {
+      total: totalResult[0]?.total || 0,
+      nativas: nativasResult[0]?.total || 0,
+      exoticas: exoticasResult[0]?.total || 0,
+      tiposUso: tiposUsoResult[0]?.total || 0,
+    };
+  } catch (error) {
+    logger.error('Plants summary failed:', error.message);
+    throw error;
+  }
+}
+
+/**
+ * Get plant count grouped by origin
+ * @param {Object} filters - Query filters
+ * @returns {Promise<Array>} [{origem, count}]
+ */
+async function getPlantsByOrigin(filters = {}) {
+  try {
+    const collection = database.getCollection(config.database.collection);
+
+    const pipeline = [
+      ...basePlantsPipeline(filters),
+      { $unwind: { path: '$comunidades.plantas.nomeCientifico', preserveNullAndEmptyArrays: true } },
+      { $match: { 'comunidades.plantas.nomeCientifico': { $exists: true, $ne: null, $ne: '' } } },
+      { $group: { _id: { nome: '$comunidades.plantas.nomeCientifico', origem: '$comunidades.plantas.origem' } } },
+      { $group: { _id: { $ifNull: ['$_id.origem', 'Não informada'] }, count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $project: { _id: 0, origem: '$_id', count: 1 } },
+    ];
+
+    const result = await collection.aggregate(pipeline).toArray();
+    logger.database(`Plants by origin returned ${result.length} categories`);
+    return result;
+  } catch (error) {
+    logger.error('Plants by origin failed:', error.message);
+    throw error;
+  }
+}
+
+/**
+ * Get plant record count grouped by use type
+ * @param {Object} filters - Query filters
+ * @returns {Promise<Array>} [{tipoUso, count}]
+ */
+async function getPlantsByUseType(filters = {}) {
+  try {
+    const collection = database.getCollection(config.database.collection);
+
+    const pipeline = [
+      ...basePlantsPipeline(filters),
+      { $unwind: { path: '$comunidades.plantas.tipoUso', preserveNullAndEmptyArrays: false } },
+      { $match: { 'comunidades.plantas.tipoUso': { $exists: true, $ne: null, $ne: '' } } },
+      { $group: { _id: '$comunidades.plantas.tipoUso', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $project: { _id: 0, tipoUso: '$_id', count: 1 } },
+    ];
+
+    const result = await collection.aggregate(pipeline).toArray();
+    logger.database(`Plants by use type returned ${result.length} categories`);
+    return result;
+  } catch (error) {
+    logger.error('Plants by use type failed:', error.message);
+    throw error;
+  }
+}
+
+/**
+ * Get plant record count grouped by biome
+ * @param {Object} filters - Query filters
+ * @returns {Promise<Array>} [{bioma, count}]
+ */
+async function getPlantsByBiome(filters = {}) {
+  try {
+    const collection = database.getCollection(config.database.collection);
+
+    const pipeline = [
+      ...basePlantsPipeline(filters),
+      { $unwind: { path: '$comunidades.plantas.biomas', preserveNullAndEmptyArrays: false } },
+      { $match: { 'comunidades.plantas.biomas': { $exists: true, $ne: null, $ne: '' } } },
+      { $group: { _id: '$comunidades.plantas.biomas', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $project: { _id: 0, bioma: '$_id', count: 1 } },
+    ];
+
+    const result = await collection.aggregate(pipeline).toArray();
+    logger.database(`Plants by biome returned ${result.length} biomes`);
+    return result;
+  } catch (error) {
+    logger.error('Plants by biome failed:', error.message);
+    throw error;
+  }
+}
+
 module.exports = {
   getTopPlants,
   getCommunityCount,
@@ -949,5 +1104,9 @@ module.exports = {
   getTopReferencesByCommunities,
   getTopReferencesByPlants,
   getPublicationsByYear,
-  getSankeyData
+  getSankeyData,
+  getPlantsSummary,
+  getPlantsByOrigin,
+  getPlantsByUseType,
+  getPlantsByBiome,
 };

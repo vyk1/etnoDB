@@ -22,7 +22,11 @@ const {
   getTopReferencesByCommunities,
   getTopReferencesByPlants,
   getPublicationsByYear,
-  getSankeyData
+  getSankeyData,
+  getPlantsSummary,
+  getPlantsByOrigin,
+  getPlantsByUseType,
+  getPlantsByBiome,
 } = require('../../services/statistics');
 const database = require('../../shared/database');
 
@@ -518,6 +522,83 @@ router.get('/painel/api/stats/sankey', async (req, res) => {
     res.json(result);
   } catch (error) {
     logger.error('Sankey data failed:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /painel/plantas - Plants dashboard page
+ */
+router.get('/painel/plantas', (req, res) => {
+  try {
+    res.render('painel-plantas', {
+      pageTitle: 'Painel de Plantas',
+      contextName: 'Painel de Plantas',
+      contextDescription: 'Visualize estatísticas sobre as plantas documentadas nas referências etnobotânicas',
+      showNavigation: true
+    });
+  } catch (error) {
+    logger.error('Plants dashboard failed:', error.message);
+    res.render('error', { message: 'Erro ao carregar painel de plantas', error });
+  }
+});
+
+/**
+ * GET /painel/plantas/api/stats/summary
+ */
+router.get('/painel/plantas/api/stats/summary', async (req, res) => {
+  try {
+    const { estado, tipo, anoInicio, anoFim } = req.query;
+    const filters = buildFilters({ estado, tipo, anoInicio, anoFim });
+    const result = await getPlantsSummary(filters);
+    res.json(result);
+  } catch (error) {
+    logger.error('Plants summary failed:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /painel/plantas/api/stats/by-origin
+ */
+router.get('/painel/plantas/api/stats/by-origin', async (req, res) => {
+  try {
+    const { estado, tipo, anoInicio, anoFim } = req.query;
+    const filters = buildFilters({ estado, tipo, anoInicio, anoFim });
+    const result = await getPlantsByOrigin(filters);
+    res.json(result);
+  } catch (error) {
+    logger.error('Plants by origin failed:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /painel/plantas/api/stats/by-use-type
+ */
+router.get('/painel/plantas/api/stats/by-use-type', async (req, res) => {
+  try {
+    const { estado, tipo, anoInicio, anoFim } = req.query;
+    const filters = buildFilters({ estado, tipo, anoInicio, anoFim });
+    const result = await getPlantsByUseType(filters);
+    res.json(result);
+  } catch (error) {
+    logger.error('Plants by use type failed:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /painel/plantas/api/stats/by-biome
+ */
+router.get('/painel/plantas/api/stats/by-biome', async (req, res) => {
+  try {
+    const { estado, tipo, anoInicio, anoFim } = req.query;
+    const filters = buildFilters({ estado, tipo, anoInicio, anoFim });
+    const result = await getPlantsByBiome(filters);
+    res.json(result);
+  } catch (error) {
+    logger.error('Plants by biome failed:', error.message);
     res.status(500).json({ error: error.message });
   }
 });
