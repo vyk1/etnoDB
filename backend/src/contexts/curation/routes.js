@@ -432,13 +432,13 @@ function parseFormData(formData) {
     logger.curation(`parseFormData: Data already parsed as array by Express`);
 
     // Data is already in the correct format (parsed by Express urlencoded)
+    // Note: status is NOT included here - it is managed exclusively via POST /reference/status/:id
     const reference = {
       titulo: formData.titulo?.trim() || '',
       autores: parseCommaSeparated(formData.autores),
       ano: parseInt(formData.ano) || 0,
       resumo: formData.resumo?.trim() || '',
       DOI: formData.DOI?.trim() || '',
-      status: formData.status || Status.PENDING,
       comunidades: formData.comunidades.map(com => ({
         nome: com.nome?.trim() || '',
         tipo: com.tipo?.trim() || '',
@@ -468,6 +468,7 @@ function parseFormData(formData) {
   }
 
   // Original parsing for non-pre-parsed data
+  // Note: status is NOT included here - it is managed exclusively via POST /reference/status/:id
   logger.curation(`parseFormData: Using regex-based parsing`);
   const reference = {
     titulo: formData.titulo?.trim() || '',
@@ -475,7 +476,6 @@ function parseFormData(formData) {
     ano: parseInt(formData.ano) || 0,
     resumo: formData.resumo?.trim() || '',
     DOI: formData.DOI?.trim() || '',
-    status: formData.status || Status.PENDING,
     comunidades: []
   };
 
